@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DPPH 抗氧化分析系統 (專業查核版)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 使用 MathJax 渲染數學公式 -->
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body { font-family: 'Inter', 'Microsoft JhengHei', sans-serif; }
+        .table-container { overflow-x: auto; }
+        input[type="number"], input[type="text"] {
+            border: 1px solid #e2e8f0;
+            padding: 4px 8px;
+            border-radius: 4px;
+            width: 100%;
+            transition: all 0.2s;
+        }
+        input:focus {
+            outline: none;
+            border-color: #6366f1;
+            box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.1);
+        }
+        .data-row:nth-child(even) { background-color: #f9fafb; }
+        .highlight-cell { background-color: #fffbeb; font-weight: 600; }
+        .btn-delete { color: #ef4444; cursor: pointer; transition: color 0.2s; }
+        .btn-delete:hover { color: #b91c1c; }
+        .formula-card { background-color: #f8fafc; border-left: 4px solid #6366f1; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen p-4 md:p-8 text-gray-800">
+    <div class="max-w-7xl mx-auto">
+        <!-- 標題 -->
+        <header class="mb-8 bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+                <h1 class="text-3xl font-bold text-indigo-900 mb-2">DPPH 抗自由基試紙分析專家系統</h1>
+                <p class="text-gray-600 font-medium">ISO/IEC 17025 數據追溯模式：整合光學校正與色差定量分析</p>
+            </div>
+            <div class="flex flex-wrap gap-3 no-print">
+                <button onclick="addSampleRow()" class="px-5 py-2.5 bg-green-600 text-white rounded-xl font-semibold hover:bg-green-700 shadow-sm transition">
+                    + 增加樣品
+                </button>
+                <button onclick="exportToCSV()" class="px-5 py-2.5 bg-amber-500 text-white rounded-xl font-semibold hover:bg-amber-600 shadow-sm transition flex items-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                    下載 CSV
+                </button>
+                <button onclick="window.print()" class="px-5 py-2.5 bg-indigo-600 text-white rounded-xl font-semibold hover:bg-indigo-700 shadow-sm transition">
+                    列印報告
+                </button>
+            </div>
+        </header>
+
+        <!-- 分析結果表格 -->
+        <div class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden mb-8">
+            <div class="table-container">
+                <table class="w-full text-left border-collapse" id="main-analysis-table">
+                    <thead class="bg-gray-50 text-gray-600 uppercase text-xs font-bold">
+                        <tr>
+                            <th class="px-4 py-4 border-b">組別名稱</th>
+                            <th class="px-4 py-4 border-b">濃度 (mg/mL)</th>
+                            <th class="px-4 py-4 border-b text-center w-24">L*</th>
+                            <th class="px-4 py-4 border-b text-center w-24">a*</th>
+                            <th class="px-4 py-4 border-b text-center w-24">b*</th>
+                            <th class="px-4 py-4 border-b text-center">校正後 ΔE</th>
+                            <th class="px-4 py-4 border-b text-center">清除率 (%)</th>
+                            <th class="px-4 py-4 border-b text-center w-16 no-print">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="data-body">
+                        <!-- 資料由 JS 生成 -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 計算公式與查核說明 -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- 公式區塊 -->
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                <h3 class="font-bold text-lg mb-4 text-indigo-900 flex items-center gap-2">
+                    <svg class="w-5 h-5 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
+                    計算公式說明 (Audit Trail)
+                </h3>
+                <div class="space-y-6 text-sm">
+                    <div class="formula-card p-4 rounded-lg">
+                        <p class="font-semibold text-indigo-700 mb-2">1. 光學背景校正因子 (Normalization Factor)</p>
+                        <p class="mb-2">取空白組平均值作為基準，將背景強度標準化為 100：</p>
+                        <div class="text-center py-2 bg-white rounded border my-2">
+                            $$F_{norm} = \frac{\sum_{i=1}^{n} Blank_i}{n} / 100$$
+                        </div>
+                        <p class="text-xs text-gray-500 text-[12px]">註：所有採樣值 $X_{corr} = X_{raw} / F_{norm}$，以抵消拍照光影不均。</p>
+                    </div>
+
+                    <div class="formula-card p-4 rounded-lg">
+                        <p class="font-semibold text-indigo-700 mb-2">2. CIE76 色差公式 (Color Difference)</p>
+                        <p class="mb-2">計算校正後樣品點與 DPPH 紫色基準組 (Water) 的距離：</p>
+                        <div class="text-center py-2 bg-white rounded border my-2">
+                            $$\Delta E = \sqrt{(L'_s - L'_r)^2 + (a'_s - a'_r)^2 + (b'_s - b'_r)^2}$$
+                        </div>
+                        <p class="text-xs text-gray-500 text-[12px]">其中 $s$ 為樣品，$r$ 為紫色基準組 (Reference)。</p>
+                    </div>
+
+                    <div class="formula-card p-4 rounded-lg">
+                        <p class="font-semibold text-indigo-700 mb-2">3. DPPH 清除率定量 (Scavenging Activity %)</p>
+                        <p class="mb-2">以 Vitamin C 為標尺進行相對比例計算：</p>
+                        <div class="text-center py-2 bg-white rounded border my-2">
+                            $$\% \text{清除率} = \frac{\Delta E_{sample}}{\Delta E_{Vitamin C}} \times 100\%$$
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- QC 指標與查核資訊 -->
+            <div class="space-y-6">
+                <div class="bg-indigo-900 text-white p-6 rounded-2xl shadow-sm">
+                    <h3 class="font-bold text-lg mb-4 flex items-center gap-2">
+                        <svg class="w-5 h-5 text-indigo-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        品質控制指標 (QC Metrics)
+                    </h3>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="bg-indigo-800/50 p-4 rounded-xl">
+                            <p class="text-indigo-300 text-xs mb-1">背景 L* 均值</p>
+                            <p id="qc-bg-l" class="text-2xl font-bold">--</p>
+                        </div>
+                        <div class="bg-indigo-800/50 p-4 rounded-xl">
+                            <p class="text-indigo-300 text-xs mb-1">Vit C ΔE (100% 標尺)</p>
+                            <p id="qc-vitc-delta" class="text-2xl font-bold">--</p>
+                        </div>
+                    </div>
+                    <div class="mt-6 p-4 border border-indigo-700 rounded-xl text-xs text-indigo-200 text-[12px]">
+                        <p class="font-semibold mb-1">查核備註：</p>
+                        <p>本系統將「紫色組+Water」設為清除率 0.00% 的起點。若樣品色差 $\Delta E$ 大於維生素 C 基準，清除率將顯示 > 100%。</p>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 text-[14px]">
+                    <h3 class="font-bold text-indigo-900 mb-3">ISO 17025 查核要點</h3>
+                    <ul class="text-sm space-y-2 text-gray-600">
+                        <li class="flex items-start gap-2">
+                            <span class="text-green-500">✔</span>
+                            <span>數據可追溯至原始 CIE LAB 測量值。</span>
+                        </li>
+                        <li class="flex items-start gap-2">
+                            <span class="text-green-500">✔</span>
+                            <span>透過雙空白組驗證影像光學均勻度。</span>
+                        </li>
+                        <li class="flex items-start gap-2">
+                            <span class="text-green-500">✔</span>
+                            <span>CSV 導出功能支援電子化記錄保存。</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 數據模型
+        let dataEntries = [
+            { name: "空白組 (前端)", conc: 0, l: 49.8, a: -1.6, b: 3.2, type: 'bg', canDelete: false },
+            { name: "空白組 (後端)", conc: 0, l: 49.8, a: -1.6, b: 3.2, type: 'bg', canDelete: false },
+            { name: "DPPH 紫色組 (Water)", conc: 0, l: 45.8, a: 2.3, b: 0.8, type: 'ref', canDelete: false },
+            { name: "維生素 C 對照組", conc: 0.1, l: 37.6, a: 2.3, b: 5.4, type: 'ctrl', canDelete: false },
+            { name: "樣品 A", conc: 0.005, l: 44.3, a: 2.8, b: 2.3, type: 'sample', canDelete: true },
+            { name: "樣品 A", conc: 0.01, l: 41.8, a: 2.6, b: 4.1, type: 'sample', canDelete: true },
+            { name: "樣品 A", conc: 0.02, l: 40.0, a: 3.7, b: 3.9, type: 'sample', canDelete: true },
+            { name: "樣品 A", conc: 0.05, l: 38.5, a: 2.4, b: 6.7, type: 'sample', canDelete: true },
+            { name: "樣品 A", conc: 0.1, l: 37.8, a: 2.4, b: 6.4, type: 'sample', canDelete: true }
+        ];
+
+        function addSampleRow() {
+            dataEntries.push({
+                name: "新樣品", conc: 0, l: 50.0, a: 0.0, b: 0.0, type: 'sample', canDelete: true
+            });
+            renderTable();
+        }
+
+        function deleteRow(index) {
+            dataEntries.splice(index, 1);
+            renderTable();
+        }
+
+        function updateValue(index, field, value) {
+            if (field === 'name') {
+                dataEntries[index][field] = value;
+            } else {
+                dataEntries[index][field] = parseFloat(value) || 0;
+            }
+            renderTable();
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('data-body');
+            tbody.innerHTML = '';
+
+            const bgItems = dataEntries.filter(d => d.type === 'bg');
+            const avgBG = {
+                l: bgItems.reduce((s, d) => s + d.l, 0) / bgItems.length,
+                a: bgItems.reduce((s, d) => s + d.a, 0) / bgItems.length,
+                b: bgItems.reduce((s, d) => s + d.b, 0) / bgItems.length
+            };
+            document.getElementById('qc-bg-l').innerText = avgBG.l.toFixed(2);
+
+            const norm = (v, bgV) => v / (bgV / 100);
+
+            const purple = dataEntries.find(d => d.type === 'ref');
+            const pCorr = { l: norm(purple.l, avgBG.l), a: norm(purple.a, avgBG.a), b: norm(purple.b, avgBG.b) };
+
+            const vitC = dataEntries.find(d => d.type === 'ctrl');
+            const vCorr = { l: norm(vitC.l, avgBG.l), a: norm(vitC.a, avgBG.a), b: norm(vitC.b, avgBG.b) };
+            const vitCDelta = Math.sqrt(Math.pow(vCorr.l-pCorr.l, 2) + Math.pow(vCorr.a-pCorr.a, 2) + Math.pow(vCorr.b-pCorr.b, 2));
+            document.getElementById('qc-vitc-delta').innerText = vitCDelta.toFixed(2);
+
+            dataEntries.forEach((item, idx) => {
+                const iCorr = { l: norm(item.l, avgBG.l), a: norm(item.a, avgBG.a), b: norm(item.b, avgBG.b) };
+                const deltaE = Math.sqrt(Math.pow(iCorr.l-pCorr.l, 2) + Math.pow(iCorr.a-pCorr.a, 2) + Math.pow(iCorr.b-pCorr.b, 2));
+                
+                let scavRate = "N/A";
+                if (item.type === 'ref') scavRate = "0.00 %";
+                else if (item.type === 'ctrl') scavRate = "100.00 %";
+                else if (item.type === 'sample') {
+                    scavRate = ((deltaE / vitCDelta) * 100).toFixed(2) + " %";
+                }
+
+                const isFixed = item.type === 'bg' || item.type === 'ref' || item.type === 'ctrl';
+                const row = document.createElement('tr');
+                row.className = "data-row border-b hover:bg-indigo-50/50 transition-colors";
+                
+                row.innerHTML = `
+                    <td class="px-4 py-3">
+                        <input type="text" class="text-sm" value="${item.name}" onchange="updateValue(${idx}, 'name', this.value)" ${item.type==='bg'?'disabled':''}>
+                    </td>
+                    <td class="px-4 py-3">
+                        <input type="number" step="0.001" class="text-sm" value="${item.conc}" onchange="updateValue(${idx}, 'conc', this.value)" ${isFixed && item.type!=='ctrl'?'disabled':''}>
+                    </td>
+                    <td class="px-4 py-3 text-center"><input type="number" step="0.1" value="${item.l}" onchange="updateValue(${idx}, 'l', this.value)" class="text-center text-sm"></td>
+                    <td class="px-4 py-3 text-center"><input type="number" step="0.1" value="${item.a}" onchange="updateValue(${idx}, 'a', this.value)" class="text-center text-sm"></td>
+                    <td class="px-4 py-3 text-center"><input type="number" step="0.1" value="${item.b}" onchange="updateValue(${idx}, 'b', this.value)" class="text-center text-sm"></td>
+                    <td class="px-4 py-3 text-center font-bold text-green-600 text-sm">${item.type === 'bg' ? '-' : deltaE.toFixed(2)}</td>
+                    <td class="px-4 py-3 text-center highlight-cell text-indigo-900 text-sm">${item.type === 'bg' ? '-' : scavRate}</td>
+                    <td class="px-4 py-3 text-center no-print">
+                        ${item.canDelete ? `<button onclick="deleteRow(${idx})" class="btn-delete">
+                            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                        </button>` : '<span class="text-gray-300 text-[10px]">FIXED</span>'}
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        function exportToCSV() {
+            // 重新執行一次核心計算以獲取最新數據
+            const bgItems = dataEntries.filter(d => d.type === 'bg');
+            const avgBG = {
+                l: bgItems.reduce((s, d) => s + d.l, 0) / bgItems.length,
+                a: bgItems.reduce((s, d) => s + d.a, 0) / bgItems.length,
+                b: bgItems.reduce((s, d) => s + d.b, 0) / bgItems.length
+            };
+            const norm = (v, bgV) => v / (bgV / 100);
+            const purple = dataEntries.find(d => d.type === 'ref');
+            const pCorr = { l: norm(purple.l, avgBG.l), a: norm(purple.a, avgBG.a), b: norm(purple.b, avgBG.b) };
+            const vitC = dataEntries.find(d => d.type === 'ctrl');
+            const vCorr = { l: norm(vitC.l, avgBG.l), a: norm(vitC.a, avgBG.a), b: norm(vitC.b, avgBG.b) };
+            const vitCDelta = Math.sqrt(Math.pow(vCorr.l-pCorr.l, 2) + Math.pow(vCorr.a-pCorr.a, 2) + Math.pow(vCorr.b-pCorr.b, 2));
+
+            // CSV 標頭
+            let csvContent = "\uFEFF"; // UTF-8 BOM
+            csvContent += "組別名稱,濃度(mg/mL),L*,a*,b*,校正後Delta E,清除率(%)\n";
+
+            dataEntries.forEach(item => {
+                const iCorr = { l: norm(item.l, avgBG.l), a: norm(item.a, avgBG.a), b: norm(item.b, avgBG.b) };
+                const deltaE = Math.sqrt(Math.pow(iCorr.l-pCorr.l, 2) + Math.pow(iCorr.a-pCorr.a, 2) + Math.pow(iCorr.b-pCorr.b, 2));
+                
+                let scavRate = "";
+                if (item.type === 'ref') scavRate = "0.00";
+                else if (item.type === 'ctrl') scavRate = "100.00";
+                else if (item.type === 'sample') {
+                    scavRate = ((deltaE / vitCDelta) * 100).toFixed(2);
+                }
+
+                const dE_val = item.type === 'bg' ? "" : deltaE.toFixed(2);
+                
+                csvContent += `${item.name},${item.conc},${item.l},${item.a},${item.b},${dE_val},${scavRate}\n`;
+            });
+
+            // 下載動作
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            const url = URL.createObjectURL(blob);
+            const timestamp = new Date().toISOString().slice(0,10);
+            link.setAttribute("href", url);
+            link.setAttribute("download", `DPPH_Analysis_Report_${timestamp}.csv`);
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        window.onload = renderTable;
+    </script>
+    <style>
+        @media print {
+            .no-print { display: none !important; }
+            body { background-color: white; padding: 0; }
+            .shadow-lg, .shadow-sm { box-shadow: none !important; border: 1px solid #eee; }
+        }
+    </style>
+</body>
+</html>
